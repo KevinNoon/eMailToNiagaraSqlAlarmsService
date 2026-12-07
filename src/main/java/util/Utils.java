@@ -6,7 +6,7 @@ import java.io.InputStream;
 import java.util.Properties;
 import java.util.logging.Logger;
 
-// config.properties loader, mirroring NiagaraSQLAlarmServer's Utils.java pattern: Properties
+// config.properties loader, mirroring AlarmApiServer's Utils.java pattern: Properties
 // via try-with-resources, private static cache fields, one-line getters.
 public class Utils {
     private static final Logger logger = Logger.getLogger(Utils.class.getName());

@@ -208,7 +208,7 @@ public class AdminServer {
     }
 
     // Hand-rolled JSON string-value extraction, matching the existing codebase's own
-    // regex-based JSON philosophy (see NiagaraSQLAlarmServer.extractJsonValue).
+    // regex-based JSON philosophy (see AlarmApiServer.extractJsonValue).
     static String extractJsonValue(String json, String key) {
         Pattern pattern = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*\"((?:\\\\.|[^\"\\\\])*)\"");
         Matcher matcher = pattern.matcher(json);

@@ -2,13 +2,13 @@
 
 ## Context
 
-`NiagaraSQLAlarmServer` currently receives alarm data from JACE/Supervisor hardware over a direct HTTP POST to `/api/endpoint`. Some clients, however, will deliver alarm notifications by **email** instead, in whatever format their own BMS/alarm system happens to produce — a format this project has no control over and cannot standardize. We need a separate, standalone application that polls a mailbox, extracts alarm data from arbitrary per-client email formats, and forwards it to the existing `/api/endpoint` API so these clients land in the same MySQL/Influx pipeline as JACE-sourced alarms.
+`AlarmApiServer` currently receives alarm data from JACE/Supervisor hardware over a direct HTTP POST to `/api/endpoint`. Some clients, however, will deliver alarm notifications by **email** instead, in whatever format their own BMS/alarm system happens to produce — a format this project has no control over and cannot standardize. We need a separate, standalone application that polls a mailbox, extracts alarm data from arbitrary per-client email formats, and forwards it to the existing `/api/endpoint` API so these clients land in the same MySQL/Influx pipeline as JACE-sourced alarms.
 
-This document specifies that new application, called **MailAlarmBridge**, as a new standalone repository (not a module of `NiagaraSQLAlarmServer`), in Java/Maven to match this project's toolchain and conventions.
+This document specifies that new application, called **MailAlarmBridge**, as a new standalone repository (not a module of `AlarmApiServer`), in Java/Maven to match this project's toolchain and conventions.
 
 ## Target API Contract (reference — already live, do not change)
 
-`POST http://<host>:5555/api/endpoint` (`NiagaraSQLAlarmServer.java`), plain HTTP, **no authentication**. Accepts a single JSON object or an array (batch). Key facts the bridge must design around:
+`POST http://<host>:5555/api/endpoint` (`AlarmApiServer.java`), plain HTTP, **no authentication**. Accepts a single JSON object or an array (batch). Key facts the bridge must design around:
 
 - Only `estate` is required; empty/missing `estate` on a record silently drops that record (400 only if *every* record in the request lacks it).
 - `handle` is the **dedupe key** — MySQL `UNIQUE KEY uq_handle (Handle)`, upserted via `ON DUPLICATE KEY UPDATE`. Same handle = same row updated, not duplicated.
@@ -22,7 +22,7 @@ This document specifies that new application, called **MailAlarmBridge**, as a n
 - **Email source:** IMAP/IMAPS polling (not Graph API, not a watched folder)
 - . Poll interval, not IDLE, for v1.
 - **Parsing strategy:** Per-client configurable rules (YAML), not an LLM and not a single hardcoded parser — the client's format is out of our control and varies per sender.
-- **New standalone repo**, Java 17 + Maven, matching `NiagaraSQLAlarmServer`'s toolchain (`java.util.logging` with the same formatter, flat `config.properties`, `maven-assembly-plugin` jar-with-dependencies).
+- **New standalone repo**, Java 17 + Maven, matching `AlarmApiServer`'s toolchain (`java.util.logging` with the same formatter, flat `config.properties`, `maven-assembly-plugin` jar-with-dependencies).
 - **Timezone:** normalize all email-sourced timestamps to **UTC**. Simpler, avoids DST ambiguity, doesn't require tracking a timezone per estate. Accept that these rows may look different from existing JACE-sourced local-time rows unless/until that's reconciled separately — not this app's problem to solve.
 - **Unmatched-sender emails:** never silently dropped. Flag/quarantine + log + **email alert via SMTP** if unmatched volume crosses a threshold in a time window.
 - **"Return to normal" correlation:** treated as a per-client reality, not an engineering problem to solve universally. Some clients will only ever send one-shot offnormal notifications with no clearable follow-up — document this per rule file, don't block onboarding on it.
@@ -58,7 +58,7 @@ MailAlarmBridge/
       DateNormalizer.java         <- multi-format parse -> yyyy-MM-dd HH:mm:ss (UTC)
       HandleSynthesizer.java      <- deterministic handle hashing
     output/
-      AlarmApiClient.java         <- batches + POSTs to NiagaraSQLAlarmServer, retry/backoff
+      AlarmApiClient.java         <- batches + POSTs to AlarmApiServer, retry/backoff
     deadletter/
       DeadLetterHandler.java      <- unmatched/failed email handling + SMTP alerting
   src/test/java/
@@ -99,7 +99,7 @@ Mailbox (IMAP) --poll--> MailboxPoller --> RuleEngine.match(sender/subject)
 
 ## Rule-Definition Format (per-client YAML)
 
-One file per client in `rules/`, matched in file order (first match wins). Regex-with-named-groups, not a DOM/XPath engine — matches the existing codebase's own "hand-rolled regex extractor" philosophy (`extractJsonValue` in `NiagaraSQLAlarmServer.java`) and keeps rules debuggable by an operator without a new query language. If a client's HTML is too irregular for regex, a per-rule `body_format: html_dom` + CSS selector is an acceptable escape hatch, not the default.
+One file per client in `rules/`, matched in file order (first match wins). Regex-with-named-groups, not a DOM/XPath engine — matches the existing codebase's own "hand-rolled regex extractor" philosophy (`extractJsonValue` in `AlarmApiServer.java`) and keeps rules debuggable by an operator without a new query language. If a client's HTML is too irregular for regex, a per-rule `body_format: html_dom` + CSS selector is an acceptable escape hatch, not the default.
 
 ```yaml
 client_id: north-campus
@@ -223,7 +223,7 @@ rules.directory=./rules
 rules.reload.on.change=true
 rules.default.timezone=UTC
 
-# --- Target API (NiagaraSQLAlarmServer) ---
+# --- Target API (AlarmApiServer) ---
 api.url=http://localhost:5555/api/endpoint
 api.connect.timeout.ms=5000
 api.read.timeout.ms=10000
@@ -249,7 +249,7 @@ alert.unmatched.threshold.window.minutes=15
 
 ## Security Note
 
-Same posture as the existing API: `/api/endpoint` has zero authentication, so MailAlarmBridge must be deployed on the same trusted network segment as `NiagaraSQLAlarmServer`, not across the open internet. Document this in the new repo's README/INSTALL, same as the existing one presumably does.
+Same posture as the existing API: `/api/endpoint` has zero authentication, so MailAlarmBridge must be deployed on the same trusted network segment as `AlarmApiServer`, not across the open internet. Document this in the new repo's README/INSTALL, same as the existing one presumably does.
 
 ## Testing Strategy
 
@@ -257,12 +257,12 @@ Same posture as the existing API: `/api/endpoint` has zero authentication, so Ma
 - **`DateNormalizer`** table-driven tests across the format chain, DST-boundary cases, and garbage-input fallback (never throws).
 - **`HandleSynthesizer`** determinism tests: same inputs → same hash; different `point_name` → different hash; namespaced per `client_id`.
 - **`AlarmApiClient`** tests using a local `com.sun.net.httpserver.HttpServer` stub (same class the target app itself uses) simulating 200/400/500/connection-refused, asserting retry/backoff counts and correct processed-marking behavior.
-- **Manual end-to-end smoke test**, documented in the new repo's `INSTALL.md`: point the bridge at a disposable mailbox + a local `NiagaraSQLAlarmServer` instance, send a test email matching a sample rule, confirm the row lands correctly in MySQL.
+- **Manual end-to-end smoke test**, documented in the new repo's `INSTALL.md`: point the bridge at a disposable mailbox + a local `AlarmApiServer` instance, send a test email matching a sample rule, confirm the row lands correctly in MySQL.
 
 ## Critical Reference Files (existing repo)
 
 - `pom.xml` — Maven/assembly conventions to mirror.
-- `src/main/java/NiagaraSQLAlarmServer.java` — exact target-API field names/casing, date-fallback behavior, upsert logic the bridge must stay compatible with.
+- `src/main/java/AlarmApiServer.java` — exact target-API field names/casing, date-fallback behavior, upsert logic the bridge must stay compatible with.
 - `src/main/java/Utils.java` — `config.properties` loader pattern to mirror.
 - `config.properties.example` — config-file documentation style to mirror.
 

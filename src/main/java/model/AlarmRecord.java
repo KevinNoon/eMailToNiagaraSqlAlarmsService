@@ -1,6 +1,6 @@
 package model;
 
-// Normalized field set matching NiagaraSQLAlarmServer's /api/endpoint contract exactly.
+// Normalized field set matching AlarmApiServer's /api/endpoint contract exactly.
 // sourceMessageId/clientId are bridge-internal bookkeeping, never serialized to the API.
 public class AlarmRecord {
     public String estate;

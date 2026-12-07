@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.logging.Logger;
 
-// Batches + POSTs AlarmRecords to NiagaraSQLAlarmServer's /api/endpoint, with retry/backoff.
+// Batches + POSTs AlarmRecords to AlarmApiServer's /api/endpoint, with retry/backoff.
 // Returns true only on a confirmed 200 - callers rely on that to decide whether it's safe to
 // mark the source email(s) processed.
 public class AlarmApiClient {

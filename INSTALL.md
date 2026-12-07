@@ -4,7 +4,7 @@
 
 - Java 17
 - Maven
-- A reachable `NiagaraSQLAlarmServer` instance (this app forwards to its `/api/endpoint`)
+- A reachable `AlarmApiServer` instance (this app forwards to its `/api/endpoint`)
 - An IMAP/IMAPS mailbox the bridge can poll (a dedicated mailbox, not a personal inbox)
 
 ## Building
@@ -45,8 +45,8 @@ turn the page off entirely.
 
 ## Security / Network Note
 
-Same posture as `NiagaraSQLAlarmServer`: `/api/endpoint` has **zero authentication**. Deploy
-MailAlarmBridge on the same trusted network segment as `NiagaraSQLAlarmServer`, never across
+Same posture as `AlarmApiServer`: `/api/endpoint` has **zero authentication**. Deploy
+MailAlarmBridge on the same trusted network segment as `AlarmApiServer`, never across
 the open internet. Unlike the target server, this app is an outbound client only (IMAP + HTTP
 out) - it does not listen on any port, so no inbound firewall rule is needed for it.
 
@@ -65,7 +65,7 @@ out) - it does not listen on any port, so no inbound firewall rule is needed for
 ## Manual End-to-End Smoke Test
 
 1. Point `config.properties` at a disposable IMAP mailbox and a local running
-   `NiagaraSQLAlarmServer` instance (`api.url=http://localhost:5555/api/endpoint`).
+   `AlarmApiServer` instance (`api.url=http://localhost:5555/api/endpoint`).
 2. Send a test email to that mailbox matching a sample rule (e.g. `rules/north-campus.yaml`'s
    `match.from`/`subject_regex`).
 3. Start MailAlarmBridge and wait for a poll cycle.
