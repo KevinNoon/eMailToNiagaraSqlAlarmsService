@@ -19,7 +19,8 @@ This document specifies that new application, called **MailAlarmBridge**, as a n
 
 ## Confirmed Decisions
 
-- **Email source:** IMAP/IMAPS polling (not Graph API, not a watched folder). Poll interval, not IDLE, for v1.
+- **Email source:** IMAP/IMAPS polling (not Graph API, not a watched folder)
+- . Poll interval, not IDLE, for v1.
 - **Parsing strategy:** Per-client configurable rules (YAML), not an LLM and not a single hardcoded parser — the client's format is out of our control and varies per sender.
 - **New standalone repo**, Java 17 + Maven, matching `NiagaraSQLAlarmServer`'s toolchain (`java.util.logging` with the same formatter, flat `config.properties`, `maven-assembly-plugin` jar-with-dependencies).
 - **Timezone:** normalize all email-sourced timestamps to **UTC**. Simpler, avoids DST ambiguity, doesn't require tracking a timezone per estate. Accept that these rows may look different from existing JACE-sourced local-time rows unless/until that's reconciled separately — not this app's problem to solve.

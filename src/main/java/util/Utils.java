@@ -30,6 +30,7 @@ public class Utils {
     private static String rulesDefaultTimezone;
 
     private static String apiUrl;
+    private static String apiKey;
     private static int apiConnectTimeoutMs;
     private static int apiReadTimeoutMs;
     private static int apiRetryMaxAttempts;
@@ -80,6 +81,9 @@ public class Utils {
             rulesDefaultTimezone = prop.getProperty("rules.default.timezone", "UTC");
 
             apiUrl = prop.getProperty("api.url", "http://localhost:5555/api/endpoint");
+            // Environment variable wins so the key can be kept out of the file.
+            String envKey = System.getenv("MAILBRIDGE_API_KEY");
+            apiKey = (envKey != null && !envKey.isBlank()) ? envKey.trim() : prop.getProperty("api.key", "").trim();
             apiConnectTimeoutMs = Integer.parseInt(prop.getProperty("api.connect.timeout.ms", "5000"));
             apiReadTimeoutMs = Integer.parseInt(prop.getProperty("api.read.timeout.ms", "10000"));
             apiRetryMaxAttempts = Integer.parseInt(prop.getProperty("api.retry.max.attempts", "5"));
@@ -123,6 +127,7 @@ public class Utils {
     public static String getRulesDefaultTimezone() { return rulesDefaultTimezone; }
 
     public static String getApiUrl() { return apiUrl; }
+    public static String getApiKey() { return apiKey; }
     public static int getApiConnectTimeoutMs() { return apiConnectTimeoutMs; }
     public static int getApiReadTimeoutMs() { return apiReadTimeoutMs; }
     public static int getApiRetryMaxAttempts() { return apiRetryMaxAttempts; }

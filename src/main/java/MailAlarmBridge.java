@@ -38,7 +38,8 @@ public class MailAlarmBridge {
                 stateStore);
         AlarmApiClient apiClient = new AlarmApiClient(
                 Utils.getApiUrl(), Utils.getApiConnectTimeoutMs(), Utils.getApiReadTimeoutMs(),
-                Utils.getApiRetryMaxAttempts(), Utils.getApiRetryBackoffInitialMs(), Utils.getApiRetryBackoffMultiplier());
+                Utils.getApiRetryMaxAttempts(), Utils.getApiRetryBackoffInitialMs(), Utils.getApiRetryBackoffMultiplier(),
+                Utils.getApiKey());
         DeadLetterHandler deadLetterHandler = new DeadLetterHandler(
                 Utils.getAlertSmtpHost(), Utils.getAlertSmtpFrom(), Utils.getAlertSmtpTo(),
                 Utils.getAlertUnmatchedThresholdCount(), Utils.getAlertUnmatchedThresholdWindowMinutes());

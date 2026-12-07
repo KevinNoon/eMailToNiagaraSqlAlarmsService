@@ -27,6 +27,9 @@ rules.default.timezone=UTC
 
 # --- Target API (NiagaraSQLAlarmServer) ---
 api.url=http://localhost:5555/api/endpoint
+# Key issued by the alarm server (--generate-api-key). Sent as X-API-Key. Prefer setting the
+# MAILBRIDGE_API_KEY system environment variable instead; it overrides this value.
+api.key=
 api.connect.timeout.ms=5000
 api.read.timeout.ms=10000
 api.retry.max.attempts=5

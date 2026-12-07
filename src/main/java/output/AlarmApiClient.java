@@ -22,10 +22,18 @@ public class AlarmApiClient {
     private final int maxAttempts;
     private final long initialBackoffMs;
     private final double backoffMultiplier;
+    private final String apiKey;
 
     public AlarmApiClient(String apiUrl, int connectTimeoutMs, int readTimeoutMs,
                            int maxAttempts, long initialBackoffMs, double backoffMultiplier) {
+        this(apiUrl, connectTimeoutMs, readTimeoutMs, maxAttempts, initialBackoffMs, backoffMultiplier, null);
+    }
+
+    // apiKey is sent as X-API-Key on every POST; null/blank sends no header.
+    public AlarmApiClient(String apiUrl, int connectTimeoutMs, int readTimeoutMs,
+                           int maxAttempts, long initialBackoffMs, double backoffMultiplier, String apiKey) {
         this.apiUrl = apiUrl;
+        this.apiKey = (apiKey == null || apiKey.isBlank()) ? null : apiKey.trim();
         this.connectTimeoutMs = connectTimeoutMs;
         this.readTimeoutMs = readTimeoutMs;
         this.maxAttempts = maxAttempts;
@@ -45,6 +53,12 @@ public class AlarmApiClient {
                 int status = postOnce(payload);
                 if (status == 200) {
                     return true;
+                }
+                if (status == 401 || status == 403) {
+                    // Wrong/missing key or estate not allowed - a config problem, retrying can't help.
+                    logger.warning("[AlarmApiClient] Batch rejected with " + status
+                            + " - check api.key and the estates allowed for it on the alarm server. Not retrying.");
+                    return false;
                 }
                 if (status == 400) {
                     // Structurally rejected - retrying the same batch can't help.
@@ -91,6 +105,9 @@ public class AlarmApiClient {
         try {
             connection.setRequestMethod("POST");
             connection.setRequestProperty("Content-Type", "application/json");
+            if (apiKey != null) {
+                connection.setRequestProperty("X-API-Key", apiKey);
+            }
             connection.setConnectTimeout(connectTimeoutMs);
             connection.setReadTimeout(readTimeoutMs);
             connection.setDoOutput(true);

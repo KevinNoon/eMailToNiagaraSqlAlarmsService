@@ -109,4 +109,35 @@ class AlarmApiClientTest {
 
         assertFalse(result);
     }
+
+    @Test
+    void sendsApiKeyHeaderWhenConfigured() throws Exception {
+        java.util.concurrent.atomic.AtomicReference<String> seenKey = new java.util.concurrent.atomic.AtomicReference<>();
+        server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/api/endpoint", exchange -> {
+            seenKey.set(exchange.getRequestHeaders().getFirst("X-API-Key"));
+            exchange.sendResponseHeaders(200, -1);
+            exchange.close();
+        });
+        server.start();
+        String url = "http://localhost:" + server.getAddress().getPort() + "/api/endpoint";
+
+        assertTrue(new AlarmApiClient(url, 2000, 2000, 1, 10, 2.0, "secret-key").sendBatch(List.of(sampleRecord())));
+        assertEquals("secret-key", seenKey.get());
+
+        assertTrue(new AlarmApiClient(url, 2000, 2000, 1, 10, 2.0).sendBatch(List.of(sampleRecord())));
+        assertEquals(null, seenKey.get());
+    }
+
+    @Test
+    void status401And403AreNotRetried() throws Exception {
+        for (int status : new int[]{401, 403}) {
+            AtomicInteger count = new AtomicInteger(0);
+            String url = startServer(count, () -> status);
+            assertFalse(new AlarmApiClient(url, 2000, 2000, 5, 10, 2.0, "k").sendBatch(List.of(sampleRecord())));
+            assertEquals(1, count.get());
+            server.stop(0);
+            server = null;
+        }
+    }
 }
